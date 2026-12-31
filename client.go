@@ -2,33 +2,60 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"fmt"
 	"log"
+	"os"
 	"time"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
+	"google.golang.org/grpc/credentials/insecure"
 
 	pb "ConnectgRPC/proto"
 )
 
-func main() {
-	conn, err := grpc.Dial("localhost:50051", grpc.WithInsecure(), grpc.WithBlock())
+func clientCreds() (credentials.TransportCredentials, error) {
+	caFile := os.Getenv("GRPC_TLS_CA")
+	if caFile == "" {
+		return insecure.NewCredentials(), nil
+	}
+	pem, err := os.ReadFile(caFile)
 	if err != nil {
-		log.Fatalf("連接失敗: %v", err)
+		return nil, err
+	}
+	pool := x509.NewCertPool()
+	if !pool.AppendCertsFromPEM(pem) {
+		return nil, fmt.Errorf("failed to parse CA certificate")
+	}
+	return credentials.NewTLS(&tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}), nil
+}
+
+func main() {
+	addr := os.Getenv("GRPC_ADDR")
+	if addr == "" {
+		addr = "127.0.0.1:50051"
+	}
+
+	creds, err := clientCreds()
+	if err != nil {
+		log.Fatalf("TLS setup failed: %v", err)
+	}
+
+	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(creds))
+	if err != nil {
+		log.Fatalf("connect failed: %v", err)
 	}
 	defer conn.Close()
-	client := pb.NewCalculatorClient(conn)
 
+	client := pb.NewCalculatorClient(conn)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	req := &pb.CalcRequest{
-		Inputs: []string{"hello", "world"},
-	}
-
-	resp, err := client.Calculate(ctx, req)
+	resp, err := client.Calculate(ctx, &pb.CalcRequest{Inputs: []string{"hello", "world"}})
 	if err != nil {
-		log.Fatalf("計算失敗: %v", err)
+		log.Fatalf("calculate failed: %v", err)
 	}
 
 	for i, outer := range resp.Outers {
