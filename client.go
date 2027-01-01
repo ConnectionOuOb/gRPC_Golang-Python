@@ -6,7 +6,9 @@ import (
 	"crypto/x509"
 	"fmt"
 	"log"
+	"net"
 	"os"
+	"strings"
 	"time"
 
 	"google.golang.org/grpc"
@@ -16,9 +18,25 @@ import (
 	pb "ConnectgRPC/proto"
 )
 
-func clientCreds() (credentials.TransportCredentials, error) {
+func isLoopbackAddr(addr string) bool {
+	host := addr
+	if h, _, err := net.SplitHostPort(addr); err == nil {
+		host = h
+	}
+	host = strings.Trim(host, "[]")
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+func clientCreds(addr string) (credentials.TransportCredentials, error) {
 	caFile := os.Getenv("GRPC_TLS_CA")
 	if caFile == "" {
+		if !isLoopbackAddr(addr) {
+			return nil, fmt.Errorf("refusing insecure client connection to non-localhost address %s; set GRPC_TLS_CA", addr)
+		}
 		return insecure.NewCredentials(), nil
 	}
 	pem, err := os.ReadFile(caFile)
@@ -38,7 +56,7 @@ func main() {
 		addr = "127.0.0.1:50051"
 	}
 
-	creds, err := clientCreds()
+	creds, err := clientCreds(addr)
 	if err != nil {
 		log.Fatalf("TLS setup failed: %v", err)
 	}

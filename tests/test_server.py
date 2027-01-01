@@ -26,6 +26,11 @@ class ValidationTests(unittest.TestCase):
         self.assertEqual(len(response.outers), 2)
         self.assertEqual(len(response.outers[0].inners[0].values), 2)
 
+    def test_calculate_rejects_too_many_inputs(self):
+        servicer = CalculatorServicer()
+        with self.assertRaises(grpc.RpcError):
+            servicer.Calculate(calc_pb2.CalcRequest(inputs=["x"] * 33), DummyContext())
+
 
 if __name__ == "__main__":
     unittest.main()

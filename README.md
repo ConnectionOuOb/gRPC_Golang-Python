@@ -53,7 +53,7 @@ Environment:
 | `GRPC_TLS_CERT` / `GRPC_TLS_KEY` | unset | Server TLS files |
 | `GRPC_TLS_CA` | unset | Client CA file |
 
-Insecure mode is limited to localhost. Binding another interface requires TLS files.
+Insecure mode is limited to localhost on both the server and the client. Binding or dialing another address requires TLS files.
 
 ## Limits
 

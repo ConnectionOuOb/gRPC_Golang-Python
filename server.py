@@ -79,10 +79,21 @@ def _load_server_credentials():
 
 def serve():
     host = os.environ.get("GRPC_HOST", DEFAULT_HOST)
-    port = int(os.environ.get("GRPC_PORT", DEFAULT_PORT))
+    try:
+        port = int(os.environ.get("GRPC_PORT", DEFAULT_PORT))
+    except ValueError as exc:
+        raise SystemExit("GRPC_PORT must be an integer") from exc
+    if port < 1 or port > 65535:
+        raise SystemExit("GRPC_PORT must be between 1 and 65535")
     bind = f"{host}:{port}"
 
-    server = grpc.server(futures.ThreadPoolExecutor(max_workers=10))
+    server = grpc.server(
+        futures.ThreadPoolExecutor(max_workers=10),
+        options=(
+            ("grpc.max_receive_message_length", 1 * 1024 * 1024),
+            ("grpc.max_send_message_length", 4 * 1024 * 1024),
+        ),
+    )
     calc_pb2_grpc.add_CalculatorServicer_to_server(CalculatorServicer(), server)
 
     credentials = _load_server_credentials()

@@ -53,7 +53,7 @@ go run .
 | `GRPC_TLS_CERT` / `GRPC_TLS_KEY` | 未設定 | 伺服器 TLS 憑證 |
 | `GRPC_TLS_CA` | 未設定 | 用戶端 CA 憑證 |
 
-未加密模式僅允許 localhost。若要綁定其他介面，必須提供 TLS 檔案。
+未加密模式在伺服器與用戶端都僅允許 localhost。若要綁定或連線其他位址，必須提供 TLS 檔案。
 
 ## 限制
 
