@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check runner toolchains
+        run: |
+          python3 --version
+          if ! command -v go >/dev/null 2>&1; then
+            export PATH="/usr/local/go/bin:$PATH"
+          fi
+          command -v go
+          go version
+      - name: Python tests
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -r requirements.txt
+          "$RUNNER_TEMP/venv/bin/python" -m compileall -q server.py proto tests
+          "$RUNNER_TEMP/venv/bin/python" -m unittest discover -s tests -v
+      - name: Go build and vet
+        env:
+          GOTOOLCHAIN: local
+        run: |
+          if ! command -v go >/dev/null 2>&1; then
+            export PATH="/usr/local/go/bin:$PATH"
+          fi
+          go test ./...
+          go vet ./...
+          go build -o "$RUNNER_TEMP/grpc-client" .
